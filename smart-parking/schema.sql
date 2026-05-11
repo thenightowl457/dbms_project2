@@ -1,15 +1,21 @@
 -- ================================================================
--- SMART PARKING VEHICLE MANAGEMENT SYSTEM (PostgreSQL Version)
+-- SMART PARKING VEHICLE MANAGEMENT SYSTEM (PostgreSQL - LOWERCASE)
 -- ================================================================
 
--- Drop old tables if needed
-DROP TABLE IF EXISTS EntryExitLog CASCADE;
-DROP TABLE IF EXISTS Reservation CASCADE;
-DROP TABLE IF EXISTS ParkingSlot CASCADE;
-DROP TABLE IF EXISTS LotTotalSlot CASCADE;
-DROP TABLE IF EXISTS Vehicle CASCADE;
-DROP TABLE IF EXISTS ParkingLot CASCADE;
-DROP TABLE IF EXISTS Driver CASCADE;
+-- DROP OLD TABLES
+DROP TABLE IF EXISTS entryexitlog CASCADE;
+DROP TABLE IF EXISTS reservation CASCADE;
+DROP TABLE IF EXISTS parkingslot CASCADE;
+DROP TABLE IF EXISTS lottotalslot CASCADE;
+DROP TABLE IF EXISTS vehicle CASCADE;
+DROP TABLE IF EXISTS parkinglot CASCADE;
+DROP TABLE IF EXISTS driver CASCADE;
+
+-- DROP OLD ENUMS
+DROP TYPE IF EXISTS vehicle_type CASCADE;
+DROP TYPE IF EXISTS slot_status CASCADE;
+DROP TYPE IF EXISTS reservation_status CASCADE;
+DROP TYPE IF EXISTS payment_status_enum CASCADE;
 
 -- ================================================================
 -- ENUM TYPES
@@ -40,119 +46,124 @@ CREATE TYPE payment_status_enum AS ENUM (
 );
 
 -- ================================================================
--- TABLE 1: DRIVER
+-- DRIVER
 -- ================================================================
 
-CREATE TABLE Driver (
-  Did SERIAL PRIMARY KEY,
-  D_name VARCHAR(100) NOT NULL,
-  Phone VARCHAR(15) NOT NULL UNIQUE,
-  Email VARCHAR(100) NOT NULL UNIQUE
+CREATE TABLE driver (
+  did SERIAL PRIMARY KEY,
+  d_name VARCHAR(100) NOT NULL,
+  phone VARCHAR(15) NOT NULL UNIQUE,
+  email VARCHAR(100) NOT NULL UNIQUE
 );
 
 -- ================================================================
--- TABLE 2: VEHICLE
+-- VEHICLE
 -- ================================================================
 
-CREATE TABLE Vehicle (
-  V_id SERIAL PRIMARY KEY,
-  License_Plate VARCHAR(20) NOT NULL UNIQUE,
-  V_type vehicle_type NOT NULL,
-  Model VARCHAR(100) NOT NULL,
-  VDid INT NOT NULL,
+CREATE TABLE vehicle (
+  v_id SERIAL PRIMARY KEY,
+  license_plate VARCHAR(20) NOT NULL UNIQUE,
+  v_type vehicle_type NOT NULL,
+  model VARCHAR(100) NOT NULL,
+  vdid INT NOT NULL,
+
   CONSTRAINT fk_vehicle_driver
-    FOREIGN KEY (VDid)
-    REFERENCES Driver(Did)
+    FOREIGN KEY (vdid)
+    REFERENCES driver(did)
     ON DELETE CASCADE
 );
 
 -- ================================================================
--- TABLE 3: PARKING LOT
+-- PARKING LOT
 -- ================================================================
 
-CREATE TABLE ParkingLot (
-  Lot_id SERIAL PRIMARY KEY,
-  Lot_name VARCHAR(100) NOT NULL,
-  Address VARCHAR(255) NOT NULL
+CREATE TABLE parkinglot (
+  lot_id SERIAL PRIMARY KEY,
+  lot_name VARCHAR(100) NOT NULL,
+  address VARCHAR(255) NOT NULL
 );
 
 -- ================================================================
--- TABLE 4: LOT TOTAL SLOT
+-- LOT TOTAL SLOT
 -- ================================================================
 
-CREATE TABLE LotTotalSlot (
-  Lot_id INT PRIMARY KEY,
-  Total_slot INT NOT NULL DEFAULT 0,
+CREATE TABLE lottotalslot (
+  lot_id INT PRIMARY KEY,
+  total_slot INT NOT NULL DEFAULT 0,
+
   CONSTRAINT fk_lot_slot
-    FOREIGN KEY (Lot_id)
-    REFERENCES ParkingLot(Lot_id)
+    FOREIGN KEY (lot_id)
+    REFERENCES parkinglot(lot_id)
     ON DELETE CASCADE
 );
 
 -- ================================================================
--- TABLE 5: PARKING SLOT
+-- PARKING SLOT
 -- ================================================================
 
-CREATE TABLE ParkingSlot (
-  Slot_id SERIAL PRIMARY KEY,
-  S_type vehicle_type NOT NULL,
-  Statement slot_status NOT NULL DEFAULT 'Available',
-  PLot_id INT NOT NULL,
+CREATE TABLE parkingslot (
+  slot_id SERIAL PRIMARY KEY,
+  s_type vehicle_type NOT NULL,
+  statement slot_status NOT NULL DEFAULT 'Available',
+  plot_id INT NOT NULL,
+
   CONSTRAINT fk_slot_lot
-    FOREIGN KEY (PLot_id)
-    REFERENCES ParkingLot(Lot_id)
+    FOREIGN KEY (plot_id)
+    REFERENCES parkinglot(lot_id)
     ON DELETE CASCADE
 );
 
 -- ================================================================
--- TABLE 6: RESERVATION
+-- RESERVATION
 -- ================================================================
 
-CREATE TABLE Reservation (
-  Res_id SERIAL PRIMARY KEY,
-  R_status reservation_status NOT NULL DEFAULT 'Pending',
-  Start_time TIMESTAMP NOT NULL,
-  End_time TIMESTAMP NOT NULL,
-  Fee DECIMAL(10,2) DEFAULT 0.00,
-  Payment_status payment_status_enum DEFAULT 'Unpaid',
-  R_slot_id INT NOT NULL,
-  RD_id INT NOT NULL,
+CREATE TABLE reservation (
+  res_id SERIAL PRIMARY KEY,
+  r_status reservation_status NOT NULL DEFAULT 'Pending',
+  start_time TIMESTAMP NOT NULL,
+  end_time TIMESTAMP NOT NULL,
+  fee DECIMAL(10,2) DEFAULT 0.00,
+  payment_status payment_status_enum DEFAULT 'Unpaid',
+
+  r_slot_id INT NOT NULL,
+  rd_id INT NOT NULL,
 
   CONSTRAINT fk_reservation_slot
-    FOREIGN KEY (R_slot_id)
-    REFERENCES ParkingSlot(Slot_id)
+    FOREIGN KEY (r_slot_id)
+    REFERENCES parkingslot(slot_id)
     ON DELETE CASCADE,
 
   CONSTRAINT fk_reservation_driver
-    FOREIGN KEY (RD_id)
-    REFERENCES Driver(Did)
+    FOREIGN KEY (rd_id)
+    REFERENCES driver(did)
     ON DELETE CASCADE,
 
   CONSTRAINT chk_time
-    CHECK (End_time > Start_time)
+    CHECK (end_time > start_time)
 );
 
 -- ================================================================
--- TABLE 7: ENTRY EXIT LOG
+-- ENTRY EXIT LOG
 -- ================================================================
 
-CREATE TABLE EntryExitLog (
-  Log_id SERIAL PRIMARY KEY,
-  Entry_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
-  Exit_time TIMESTAMP,
-  Fee DECIMAL(10,2) DEFAULT 0.00,
-  Payment_status payment_status_enum DEFAULT 'Unpaid',
-  EV_id INT NOT NULL,
-  E_slot_id INT NOT NULL,
+CREATE TABLE entryexitlog (
+  log_id SERIAL PRIMARY KEY,
+  entry_time TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  exit_time TIMESTAMP,
+  fee DECIMAL(10,2) DEFAULT 0.00,
+  payment_status payment_status_enum DEFAULT 'Unpaid',
+
+  ev_id INT NOT NULL,
+  e_slot_id INT NOT NULL,
 
   CONSTRAINT fk_log_vehicle
-    FOREIGN KEY (EV_id)
-    REFERENCES Vehicle(V_id)
+    FOREIGN KEY (ev_id)
+    REFERENCES vehicle(v_id)
     ON DELETE CASCADE,
 
   CONSTRAINT fk_log_slot
-    FOREIGN KEY (E_slot_id)
-    REFERENCES ParkingSlot(Slot_id)
+    FOREIGN KEY (e_slot_id)
+    REFERENCES parkingslot(slot_id)
     ON DELETE CASCADE
 );
 
@@ -161,54 +172,54 @@ CREATE TABLE EntryExitLog (
 -- ================================================================
 
 CREATE INDEX idx_vehicle_driver
-ON Vehicle(VDid);
+ON vehicle(vdid);
 
 CREATE INDEX idx_slot_lot
-ON ParkingSlot(PLot_id);
+ON parkingslot(plot_id);
 
 CREATE INDEX idx_slot_status
-ON ParkingSlot(Statement);
+ON parkingslot(statement);
 
 CREATE INDEX idx_reservation_slot
-ON Reservation(R_slot_id);
+ON reservation(r_slot_id);
 
 CREATE INDEX idx_reservation_driver
-ON Reservation(RD_id);
+ON reservation(rd_id);
 
 CREATE INDEX idx_log_vehicle
-ON EntryExitLog(EV_id);
+ON entryexitlog(ev_id);
 
 CREATE INDEX idx_log_slot
-ON EntryExitLog(E_slot_id);
+ON entryexitlog(e_slot_id);
 
 -- ================================================================
 -- SAMPLE DATA
 -- ================================================================
 
-INSERT INTO Driver (D_name, Phone, Email) VALUES
+INSERT INTO driver (d_name, phone, email) VALUES
 ('Ayush Mishra', '9876543210', 'ayush@example.com'),
 ('Riya Sharma', '9123456789', 'riya@example.com'),
 ('Karan Mehta', '9988776655', 'karan@example.com'),
 ('Sneha Patel', '9000111222', 'sneha@example.com');
 
-INSERT INTO Vehicle (License_Plate, V_type, Model, VDid) VALUES
+INSERT INTO vehicle (license_plate, v_type, model, vdid) VALUES
 ('MH12AB1234', 'Four-Wheeler', 'Honda City', 1),
 ('MH12CD5678', 'Two-Wheeler', 'Royal Enfield', 1),
 ('MH14EF9012', 'Four-Wheeler', 'Hyundai i20', 2),
 ('MH01GH3456', 'Heavy Vehicle', 'Tata Ace', 3),
 ('MH03IJ7890', 'Two-Wheeler', 'Honda Activa', 4);
 
-INSERT INTO ParkingLot (Lot_name, Address) VALUES
+INSERT INTO parkinglot (lot_name, address) VALUES
 ('Zone A - Main Block', '123 MG Road, Pune'),
 ('Zone B - West Wing', '45 FC Road, Pune'),
 ('Zone C - Market Area', '78 Market Street, Pune');
 
-INSERT INTO LotTotalSlot (Lot_id, Total_slot) VALUES
+INSERT INTO lottotalslot (lot_id, total_slot) VALUES
 (1, 10),
 (2, 8),
 (3, 6);
 
-INSERT INTO ParkingSlot (S_type, Statement, PLot_id) VALUES
+INSERT INTO parkingslot (s_type, statement, plot_id) VALUES
 ('Two-Wheeler', 'Available', 1),
 ('Two-Wheeler', 'Available', 1),
 ('Four-Wheeler', 'Available', 1),
@@ -228,8 +239,8 @@ INSERT INTO ParkingSlot (S_type, Statement, PLot_id) VALUES
 ('Four-Wheeler', 'Available', 3),
 ('Heavy Vehicle', 'Available', 3);
 
-INSERT INTO Reservation
-(R_status, Start_time, End_time, Fee, Payment_status, R_slot_id, RD_id)
+INSERT INTO reservation
+(r_status, start_time, end_time, fee, payment_status, r_slot_id, rd_id)
 VALUES
 ('Confirmed', '2026-05-10 09:00:00', '2026-05-10 11:00:00', 100.00, 'Paid', 3, 1),
 
@@ -239,8 +250,8 @@ VALUES
 
 ('Cancelled', '2026-05-08 08:00:00', '2026-05-08 10:00:00', 0.00, 'Unpaid', 7, 4);
 
-INSERT INTO EntryExitLog
-(Entry_time, Exit_time, Fee, Payment_status, EV_id, E_slot_id)
+INSERT INTO entryexitlog
+(entry_time, exit_time, fee, payment_status, ev_id, e_slot_id)
 VALUES
 ('2026-05-09 10:05:00', '2026-05-09 12:10:00', 103.33, 'Paid', 1, 4),
 
